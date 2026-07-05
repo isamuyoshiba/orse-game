@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>お馬さんの牧場ニンジンキャッチ</title>
+    <style>
+        body {
+            text-align: center;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #bae6fd; 
+            margin: 0;
+            padding: 10px;
+            touch-action: manipulation;
+        }
+        h1 { 
+            color: #14532d; 
+            font-size: 24px;
+            margin: 10px 0;
+            text-shadow: 1px 1px 0px #fff; 
+        }
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 500px;
+            background: linear-gradient(to bottom, #7dd3fc 0%, #bae6fd 40%, #86efac 40%, #22c55e 100%);
+            border: 4px solid #15803d;
+            border-radius: 15px;
+            margin: 0 auto;
+            overflow: hidden;
+            touch-action: none;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1); 
+        }
+
+        /* 背景：山 */
+        .mountain {
+            position: absolute;
+            bottom: 60%;
+            left: -20px;
+            width: 150px;
+            height: 100px;
+            background-color: #4ade80;
+            border-radius: 50%;
+            opacity: 0.7;
+        }
+        .mountain2 {
+            position: absolute;
+            bottom: 60%;
+            right: -30px;
+            width: 200px;
+            height: 120px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            opacity: 0.6;
+        }
+
+        /* 背景：雲 */
+        .cloud {
+            position: absolute;
+            top: 15%;
+            left: 10%;
+            width: 80px;
+            height: 30px;
+            background: white;
+            border-radius: 20px;
+            opacity: 0.9;
+        }
+        .cloud::before {
+            content: '';
+            position: absolute;
+            top: -15px; left: 15px;
+            width: 40px; height: 40px;
+            background: white;
+            border-radius: 50%;
+        }
+
+        /* 背景：牧場の柵 */
+        .fence {
+            position: absolute;
+            bottom: 55%;
+            width: 100%;
+            height: 10px;
+            background-color: #b45309; 
+            opacity: 0.8;
+        }
+        .fence-post {
+            position: absolute;
+            bottom: 53%;
+            width: 8px;
+            height: 25px;
+            background-color: #78350f;
+            opacity: 0.8;
+        }
+
+        /* 馬（プレイヤー） */
+        #horse {
+            position: absolute;
+            bottom: 20px;
+            left: 160px;
+            width: 80px;
+            height: 80px;
+            font-size: 60px;
+            line-height: 80px;
+            text-align: center;
+            user-select: none;
+            z-index: 10;
+            transition: transform 0.1s ease; 
+        }
+        /* 落ちてくるアイテム */
+        .falling-item {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            font-size: 35px;
+            line-height: 40px;
+            text-align: center;
+            user-select: none;
+            z-index: 5;
+        }
+        #ui {
+            width: 100%;
+            max-width: 400px;
+            margin: 10px auto;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #14532d;
+        }
+        .ui-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 5px;
+        }
+        
+        /* ★難易度選択のメニューエリア */
+        #menuContainer {
+            margin-top: 15px;
+        }
+        .menu-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #14532d;
+            margin-bottom: 8px;
+        }
+        .btn-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        .difficulty-btn {
+            padding: 10px 16px;
+            font-size: 15px;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .easy-btn { background-color: #22c55e; }     /* 緑 */
+        .normal-btn { background-color: #ea580c; }   /* オレンジ */
+        .hard-btn { background-color: #dc2626; }     /* 赤 */
+        
+        .difficulty-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>お馬さんの牧場ニンジンキャッチ</h1>
+    
+    <div id="ui">
+        <div class="ui-row">
+            <div id="scoreDisplay">スコア: 0</div>
+            <div id="timeDisplay">残り時間: 30秒</div>
+        </div>
+        <div class="ui-row" style="border-top: 1px dashed #15803d; padding-top: 5px;">
+            <div id="highScoreDisplay">最高スコア: 0 (かんたん: 0 | ふつう: 0 | むずかしい: 0)</div>
+        </div>
+    </div>
+
+    <div id="gameContainer">
+        <div class="mountain"></div>
+        <div class="mountain2"></div>
+        <div class="cloud"></div>
+        <div class="fence"></div>
+        <div class="fence-post" style="left: 50px;"></div>
+        <div class="fence-post" style="left: 150px;"></div>
+        <div class="fence-post" style="left: 250px;"></div>
+        <div class="fence-post" style="left: 350px;"></div>
+        
+        <div id="horse">🐴</div>
+    </div>
+
+    <!-- ★スタートボタンを難易度別ボタンのメニューに変更 -->
+    <div id="menuContainer">
+        <div class="menu-title">👇 難易度を選んでゲームスタート！</div>
+        <div class="btn-group">
+            <button class="difficulty-btn easy-btn" onclick="startGame('easy')">かんたん</button>
+            <button class="difficulty-btn normal-btn" onclick="startGame('normal')">ふつう</button>
+            <button class="difficulty-btn hard-btn" onclick="startGame('hard')">むずかしい</button>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('gameContainer');
+        const horse = document.getElementById('horse');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const highScoreDisplay = document.getElementById('highScoreDisplay');
+        const menuContainer = document.getElementById('menuContainer');
+
+        let playerX = 160;
+        let score = 0;
+        let timeLeft = 30;
+        let isPlaying = false;
+        let activeItems = [];
+
+        let gameInterval;
+        let spawnInterval;
+        let audioCtx = null;
+        let bgmTimer = null;
+
+        // ★難易度ごとのハイスコア管理用オブジェクト
+        let highScores = {
+            easy: 0,
+            normal: 0,
+            hard: 0
+        };
+        let currentDifficulty = 'normal'; // 現在プレイ中の難易度
+
+        // ★難易度別のゲームパラメーター設定
+        let config = {
+            easy:   { baseSpeed: 2.5, spawnRate: 600, maxSpawnCount: 1, bombPenalty: 1 },
+            normal: { baseSpeed: 4.0, spawnRate: 500, maxSpawnCount: 2, bombPenalty: 3 },
+            hard:   { baseSpeed: 5.5, spawnRate: 300, maxSpawnCount: 3, bombPenalty: 5 }
+        };
+
+        // ページ読み込み時に各難易度のハイスコアを復元
+        window.onload = function() {
+            ['easy', 'normal', 'hard'].forEach(diff => {
+                const saved = localStorage.getItem('horseHighScore_' + diff);
+                if (saved !== null) {
+                    highScores[diff] = parseInt(saved, 10);
+                }
+            });
+            updateHighScoreUI();
+        };
+
+        function updateHighScoreUI() {
+            highScoreDisplay.innerHTML = `最高スコア <span style="color:#166534">🟢易:${highScores.easy}</span> | <span style="color:#c2410c">🟠通:${highScores.normal}</span> | <span style="color:#991b1b">🔴難:${highScores.hard}</span>`;
+        }
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'catch') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now); 
+                osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.1); 
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'human') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, now); 
+                osc.frequency.setValueAtTime(880.00, now + 0.08); 
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'bomb') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(60, now + 0.3);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'gameover') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(392.00, now); 
+                osc.frequency.setValueAtTime(523.25, now + 0.1); 
+                osc.frequency.setValueAtTime(659.25, now + 0.2); 
+                osc.frequency.setValueAtTime(783.99, now + 0.3); 
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'highscore') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.1);
+                osc.frequency.setValueAtTime(783.99, now + 0.2);
+                osc.frequency.setValueAtTime(1046.50, now + 0.3);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            }
+        }
+
+        const bgmNotes = [
+            523.25, 587.33, 659.25, 698.46, 783.99, 698.46, 659.25, 587.33, 
+            659.25, 698.46, 783.99, 880.00, 987.77, 880.00, 783.99, 659.25  
+        ];
+        let noteIndex = 0;
+
+        function startBGM() {
+            noteIndex = 0;
+            bgmTimer = setInterval(() => {
+                if (!isPlaying || !audioCtx) return;
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.type = 'sine'; 
+                osc.frequency.setValueAtTime(bgmNotes[noteIndex], audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.23);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.25);
+                
+                noteIndex = (noteIndex + 1) % bgmNotes.length;
+            }, 250);
+        }
+
+        function stopBGM() {
+            clearInterval(bgmTimer);
+        }
+
+        // --- 操作系 ---
+        document.addEventListener('keydown', (e) => {
+            if (!isPlaying) return;
+            if (e.key === 'ArrowLeft' && playerX > 0) {
+                playerX -= 25;
+                horse.style.transform = 'scaleX(1)'; 
+            } else if (e.key === 'ArrowRight' && playerX < 320) {
+                playerX += 25;
+                horse.style.transform = 'scaleX(-1)'; 
+            }
+            horse.style.left = playerX + 'px';
+        });
+
+        let touchX = null;
+        container.addEventListener('touchstart', (e) => {
+            if (!isPlaying) return;
+            initAudio(); 
+            touchX = e.touches[0].clientX;
+        });
+
+        container.addEventListener('touchmove', (e) => {
+            if (!isPlaying || touchX === null) return;
+            let currentTouchX = e.touches[0].clientX;
+            let diff = currentTouchX - touchX;
+            
+            playerX += diff * 0.8;
+            if (playerX < 0) playerX = 0;
+            if (playerX > 320) playerX = 320;
+            
+            if (diff < 0) horse.style.transform = 'scaleX(1)'; 
+            else if (diff > 0) horse.style.transform = 'scaleX(-1)'; 
+            
+            horse.style.left = playerX + 'px';
+            touchX = currentTouchX;
+            e.preventDefault();
+        }, {passive: false});
+
+        // ★ゲームスタート関数で選んだ難易度を引き受けるように拡張
+        function startGame(difficulty) {
+            initAudio(); 
+            isPlaying = true;
+            currentDifficulty = difficulty; // 難易度を保存
+            score = 0;
+            timeLeft = 30;
+            playerX = 160;
+            horse.style.transform = 'scaleX(1)'; 
+            horse.style.left = playerX + 'px';
+            scoreDisplay.innerText = "スコア: " + score;
+            timeDisplay.innerText = "残り時間: " + timeLeft + "秒";
+            menuContainer.style.display = 'none'; // メニューを隠す
+
+            activeItems.forEach(item => item.element.remove());
+            activeItems = [];
+
+            gameInterval = setInterval(updateGame, 20);
+            // 選んだ難易度に応じた出現スピードに調整
+            spawnInterval = setInterval(spawnMultipleItems, config[currentDifficulty].spawnRate); 
+            
+            startBGM(); 
+        }
+
+        function spawnMultipleItems() {
+            // 難易度に応じた最大同時出現数からランダムに決定
+            const maxCount = config[currentDifficulty].maxSpawnCount;
+            const count = Math.floor(Math.random() * maxCount) + 1;
+            
+            for (let i = 0; i < count; i++) {
+                setTimeout(spawnItem, i * 80);
+            }
+        }
+
+        function spawnItem() {
+            if (!isPlaying) return;
+
+            const itemElement = document.createElement('div');
+            itemElement.classList.add('falling-item');
+            
+            let itemType = 'carrot';
+            let rand = Math.random();
+
+            if (rand < 0.22) { 
+                itemType = 'bomb';
+                itemElement.innerText = '💣';
+            } else if (rand < 0.42) {
+                itemType = 'human';
+                itemElement.innerText = '🧍';
+            } else {
+                itemType = 'carrot';
+                itemElement.innerText = '🥕';
+            }
+
+            itemElement.style.left = Math.floor(Math.random() * 360) + 'px';
+            itemElement.style.top = '0px';
+            container.appendChild(itemElement);
+            
+            activeItems.push({ element: itemElement, type: itemType });
+        }
+
+        function updateGame() {
+            timeLeft -= 0.02;
+            
+            // ★選択した難易度の初期スピードを基準にして、時間経過で少しずつ加速させる
+            let currentSpeed = config[currentDifficulty].baseSpeed + (30 - timeLeft) / 7.5; 
+
+            if (timeLeft <= 0) {
+                endGame();
+                return;
+            }
+            timeDisplay.innerText = "残り時間: " + Math.ceil(timeLeft) + "秒";
+
+            for (let i = activeItems.length - 1; i >= 0; i--) {
+                let item = activeItems[i];
+                let currentTop = parseFloat(item.element.style.top);
+                currentTop += currentSpeed; 
+                item.element.style.top = currentTop + 'px';
+
+                let itemLeft = parseFloat(item.element.style.left);
+                if (currentTop >= 400 && currentTop <= 460) {
+                    if (itemLeft + 40 >= playerX && itemLeft <= playerX + 80) {
+                        
+                        if (item.type === 'carrot') {
+                            score += 1;
+                            playSound('catch'); 
+                        } else if (item.type === 'human') {
+                            score += 2;
+                            playSound('human');
+                        } else if (item.type === 'bomb') {
+                            // ★難易度に応じたペナルティを引く
+                            score -= config[currentDifficulty].bombPenalty;
+                            if (score < 0) score = 0;
+                            playSound('bomb'); 
+                        }
+
+                        scoreDisplay.innerText = "スコア: " + score;
+                        item.element.remove();
+                        activeItems.splice(i, 1);
+                        continue;
+                    }
+                }
+
+                if (currentTop > 500) {
+                    item.element.remove();
+                    activeItems.splice(i, 1);
+                }
+            }
+        }
+
+        function endGame() {
+            isPlaying = false;
+            clearInterval(gameInterval);
+            clearInterval(spawnInterval);
+            stopBGM(); 
+
+            // ★現在プレイした難易度のハイスコアと比較して保存
+            let isNewRecord = false;
+            if (score > highScores[currentDifficulty]) {
+                highScores[currentDifficulty] = score;
+                localStorage.setItem('horseHighScore_' + currentDifficulty, score); 
+                updateHighScoreUI();
+                isNewRecord = true;
+            }
+
+            if (isNewRecord) {
+                playSound('highscore');
+            } else {
+                playSound('gameover');
+            }
+            
+            setTimeout(() => {
+                let diffText = { easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい' }[currentDifficulty];
+                if (isNewRecord) {
+                    alert(`✨【${diffText}】新記録達成！✨\n最高スコアが ${score} 点に更新されました！`);
+                } else {
+                    alert(`タイムアップ！\n【${diffText}】の最終スコアは ${score} 点です！`);
+                }
+                menuContainer.style.display = 'block'; // メニューを再表示
+            }, 500);
+        }
+    </script>
+</body>
+</html>
+7月5日 14:53
+
+
